@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compteur de rangs</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Compteur">
+<meta name="theme-color" content="#0e5a6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday craft tool, calm and tactile
+   IDEA the barrel row counter that slides onto a knitting needle, digits in drum windows
+   PICTURE the live counters themselves, huge digits in drum cells
+   COLOUR white ground, duck-blue wool field for rows, heather field for stitches, collar-red accent for reminders
+   TYPE Archivo 800 for digits and titles, Archivo for text
+   LAYOUT phone: project strip, rows card, stitches card, footer; laptop: the two cards side by side */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a171b);--ink:light-dark(#10232a,#eaf2f3);--muted:light-dark(#56686e,#9fb3b8);--teal:light-dark(#0e5a6b,#0f6676);--teal2:light-dark(#0a4553,#0b4f5c);--wool:light-dark(#efeae4,#15262c);--line:light-dark(#d8d1c9,#2b4048);--coral:light-dark(#d9402f,#ff6b5d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+.app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto;max-width:1100px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;gap:12px;padding-bottom:12px}
+h1{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1;padding:3px}
+.chip{flex:none;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{width:40px;padding:0;font-size:22px;line-height:1}
+.cards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-content:start}
+@media(min-width:860px){.cards{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-content:stretch}}
+.warn{grid-column:1/-1;border-radius:14px;padding:12px 14px;background:var(--coral);color:#fff;font-size:15px;font-weight:600}
+.card{border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.rows{background:var(--teal);color:#fff}
+.sts{background:var(--wool)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.label{font-size:17px;font-weight:600}
+.meta{font-size:14px;opacity:.85;white-space:nowrap}
+.sts .meta{color:var(--muted);opacity:1;white-space:normal}
+.drum{display:flex;gap:6px;justify-content:center;padding:4px 0}
+.cell{width:clamp(60px,21vw,120px);height:clamp(84px,26vw,160px);border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:clamp(64px,21vw,128px);line-height:1;font-variant-numeric:tabular-nums;overflow:hidden}
+.rows .cell{background:var(--teal2);box-shadow:inset 0 12px 14px -10px rgba(0,0,0,.5),inset 0 -12px 14px -10px rgba(0,0,0,.5)}
+.sts .cell{background:var(--bg);border:1px solid var(--line);width:clamp(44px,13vw,88px);height:clamp(58px,16vw,116px);font-size:clamp(44px,13vw,92px)}
+.drum.wide .cell{width:clamp(46px,16vw,96px);font-size:clamp(48px,16vw,100px)}
+.cell.dim{opacity:.35}
+.cell span{display:block}
+.cell.roll span{animation:roll .22s ease-out}
+@keyframes roll{from{transform:translateY(45%);opacity:.2}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.cell.roll span{animation:none}}
+.pbar{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.pbar i{display:block;height:100%;background:#fff;width:0}
+.note{border-radius:12px;padding:9px 12px;font-size:15px;background:rgba(255,255,255,.13)}
+.note.due{background:var(--coral);color:#fff;font-weight:600}
+.note:empty{display:none}
+.snote{border-radius:12px;padding:9px 12px;font-size:15px;background:var(--bg);border:1px solid var(--line)}
+.snote.due{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:600}
+.snote:empty{display:none}
+.btns{display:flex;gap:10px}
+.big{flex:1;height:64px;border-radius:16px;border:0;font-weight:800;font-size:20px;cursor:pointer}
+.small{flex:none;width:64px;height:64px;border-radius:16px;font-size:22px;font-weight:600;cursor:pointer;background:transparent}
+.rows .big{background:#fff;color:#0e5a6b}
+.rows .small{border:2px solid rgba(255,255,255,.6);color:#fff}
+.sts .big{background:var(--teal);color:#fff;height:56px}
+.sts .small{border:2px solid var(--line);height:56px;width:56px}
+.big:active,.small:active{transform:scale(.98)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);width:0;transition:width .2s}
+.link{background:none;border:0;padding:6px 0;font-size:14px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:inherit}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;font-size:14px}
+.ghost{height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600;cursor:pointer}
+.ghost:disabled{opacity:.4;cursor:default}
+.ghost[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#sync{color:var(--muted);margin-left:auto}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.over{position:fixed;inset:0;background:rgba(5,15,18,.55);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:5}
+.over.open{display:flex}
+@media(min-width:600px){.over{align-items:center}}
+.sheet{background:var(--bg);color:var(--ink);border-radius:20px;padding:20px;width:min(520px,100%);max-height:calc(100% - 8px);overflow:auto;display:grid;gap:14px}
+.sheet h2{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em}
+.f{display:grid;gap:6px;align-content:start}
+.f label,.f .lab{font-weight:600;font-size:15px}
+.f small{color:var(--muted);font-size:13px}
+.f input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:transparent;font-size:16px;width:100%}
+.f textarea{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:transparent;font:16px/1.4 ui-monospace,Menlo,monospace;width:100%;resize:vertical;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.gen{display:grid;gap:14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;height:44px;border:0;background:transparent;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+.check input{flex:none;width:22px;height:22px;accent-color:var(--teal)}
+.acts{display:flex;gap:10px}
+.acts .big{height:52px;font-size:17px;background:var(--teal);color:#fff}
+.acts .ghost{height:52px;padding:0 18px;border-radius:16px}
+.danger{color:var(--coral);justify-self:start}
+.hsum{margin:0;font-weight:600}
+.hday{font-weight:700;font-size:14px;color:var(--muted);margin-top:8px}
+.hday::first-letter{text-transform:uppercase}
+.hrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;align-items:baseline}
+.htime{font-variant-numeric:tabular-nums;color:var(--muted)}
+.hk{font-weight:600}
+.hk.neg{color:var(--coral)}
+.hk.mut{color:var(--muted)}
+.hr{white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Compteur</h1><div class="chips" id="chips" role="group" aria-label="Projets"></div></header>
+  <main class="cards">
+    <div class="warn" id="warn" hidden>Ce navigateur n’enregistre pas ton compteur. Ouvre-le dans Chrome ou Safari, ou garde un code avec le bouton « Sauvegarde » en bas.</div>
+    <section class="card rows" aria-label="Rangs">
+      <div class="top"><span class="label" id="rlabel">Rangs tricotés</span><span class="meta" id="rmeta"></span></div>
+      <div class="drum" id="rdrum" aria-live="polite"></div>
+      <div class="pbar" id="pbar" hidden><i id="pfill"></i></div>
+      <div class="note" id="rnote"></div>
+      <div class="btns"><button class="small" id="rminus" aria-label="Retirer un rang">−1</button><button class="big" id="rplus">+1 rang</button></div>
+    </section>
+    <section class="card sts" aria-label="Mailles">
+      <div class="top"><span class="label">Mailles</span><button class="link" id="szero">Remettre à 0</button></div>
+      <div class="drum" id="sdrum" aria-live="polite"></div>
+      <div class="bar" id="sbar" hidden><i id="sfill"></i></div>
+      <div class="meta" id="smeta"></div>
+      <div class="snote" id="snote"></div>
+      <div class="btns"><button class="small" id="sminus" aria-label="Retirer une maille">−1</button><button class="big" id="splus">+1 maille</button></div>
+    </section>
+  </main>
+  <footer><button class="ghost" id="undo" disabled>Annuler</button><button class="ghost" id="histb">Historique</button><button class="ghost" id="setb">Réglages</button><button class="ghost" id="backup">Sauvegarde</button><button class="ghost" id="wake" aria-pressed="false" hidden>Écran allumé</button><span id="sync"></span></footer>
+</div>
+
+<div class="over" id="over" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <form class="sheet" id="form" novalidate>
+    <h2 id="sh">Réglages du projet</h2>
+    <div class="f"><label for="fname">Nom</label><input type="text" id="fname" maxlength="40"></div>
+    <div class="f"><span class="lab">Technique</span><div class="seg" id="fkind"><button type="button" data-k="tricot">Tricot</button><button type="button" data-k="crochet">Crochet</button></div></div>
+    <div class="f"><span class="lab">Patron Sophie Scarf</span><div class="seg" id="fpat"><button type="button" data-p="">Aucun</button><button type="button" data-p="petite">Petite</button><button type="button" data-p="grande">Grande</button></div><small id="fpathint"></small></div>
+    <div class="two"><div class="f"><label for="frows">Rangs faits</label><input type="number" id="frows" min="0" max="9999" inputmode="numeric"></div><div class="f"><label for="fsts">Mailles</label><input type="number" id="fsts" min="0" max="9999" inputmode="numeric"></div></div>
+    <div class="two"><div class="f"><label for="fbase">Mailles au montage</label><input type="number" id="fbase" min="0" max="9999" inputmode="numeric"><small>Le patron : 6</small></div><div class="f"><label for="fslip">Mailles glissées en fin de rang</label><input type="number" id="fslip" min="0" max="20" inputmode="numeric"><small>Bord i-cord : 3</small></div></div>
+    <div class="gen" id="gen">
+      <div class="two"><div class="f"><label for="fevery">Rappel tous les</label><input type="number" id="fevery" min="0" max="999" inputmode="numeric"><small>rangs · 0 = aucun rappel</small></div><div class="f"><label for="fgoal">Rappels prévus</label><input type="number" id="fgoal" min="0" max="999" inputmode="numeric"><small>0 = sans objectif</small></div></div>
+      <div class="f"><label for="flabel">Le rappel s'appelle</label><input type="text" id="flabel" maxlength="30" placeholder="augmentation"></div>
+      <div class="f"><span class="lab">À chaque rappel</span><div class="seg" id="fdelta"><button type="button" data-d="1">+1 maille</button><button type="button" data-d="0">=</button><button type="button" data-d="-1">−1 maille</button></div></div>
+      <div class="f"><label for="fper">Mailles par rang (fixe)</label><input type="number" id="fper" min="0" max="9999" inputmode="numeric"><small>Utilisé si le montage est à 0 · 0 = pas de barre</small></div>
+    </div>
+    <label class="check"><input type="checkbox" id="fauto"> Remettre les mailles à 0 à chaque nouveau rang</label>
+    <div class="acts"><button type="submit" class="big">Enregistrer</button><button type="button" class="ghost" id="fcancel">Fermer</button></div>
+    <button type="button" class="link danger" id="fdel">Supprimer ce projet</button>
+  </form>
+</div>
+
+<div class="over" id="hover" role="dialog" aria-modal="true" aria-labelledby="hh">
+  <div class="sheet">
+    <h2 id="hh">Historique</h2>
+    <p class="hsum" id="hsum"></p>
+    <div id="hlist"></div>
+    <div class="acts"><button type="button" class="ghost" id="hclose">Fermer</button></div>
+    <button type="button" class="link danger" id="hclear">Effacer l’historique de ce projet</button>
+  </div>
+</div>
+
+<div class="over" id="bover" role="dialog" aria-modal="true" aria-labelledby="bh">
+  <div class="sheet">
+    <h2 id="bh">Sauvegarde</h2>
+    <div class="f"><label for="bcode">Ton code de sauvegarde</label><textarea id="bcode" readonly></textarea><small>Colle-le dans tes notes : il contient tous tes projets, compteurs et l’historique.</small></div>
+    <div class="acts"><button type="button" class="big" id="bcopy">Copier le code</button></div>
+    <div class="f"><label for="bin">Restaurer un code</label><textarea id="bin" placeholder="Colle ici un code qui commence par CPT1:"></textarea><small id="bmsg"></small></div>
+    <div class="acts"><button type="button" class="ghost" id="brest">Restaurer</button><button type="button" class="ghost" id="bclose">Fermer</button></div>
+  </div>
+</div>
+
+<script>
+{
+const KEY = 'compteur-rangs-v1';
+const $ = id => document.getElementById(id);
+const inClaude = !!(window.claude && window.claude.use);
+const rid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const SIZES = { petite: 22, grande: 27 };
+const KINDS = ['+1', '-1', 'set', 'undo'];
+const seed = () => ({ v: 2, cur: 'sophie', updatedAt: 0, log: [], projects: [
+  { id: 'sophie', name: 'Sophie Scarf', kind: 'tricot', rows: 0, sts: 0, every: 8, label: 'augmentation', goal: 22, per: 0, auto: true, slip: 3, base: 6, delta: 1, pat: 'sophie', size: 'petite' },
+  { id: 'chat', name: 'Petit chat', kind: 'crochet', rows: 0, sts: 0, every: 0, label: '', goal: 0, per: 0, auto: true, slip: 0, base: 0, delta: 0, pat: '', size: 'petite' }
+] });
+const int = (x, max) => { x = Math.floor(Number(x)); return Number.isFinite(x) ? Math.min(Math.max(x, 0), max) : 0; };
+const str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+
+function clean(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.projects)) return null;
+  const ps = o.projects.filter(p => p && typeof p === 'object').slice(0, 30).map(p => {
+    const isS = p.id === 'sophie';
+    return {
+      id: str(p.id, 40) || rid(), name: str(p.name, 40) || 'Projet', kind: p.kind === 'crochet' ? 'crochet' : 'tricot',
+      rows: int(p.rows, 9999), sts: int(p.sts, 9999), every: int(p.every, 999), label: str(p.label, 30),
+      goal: int(p.goal, 999), per: int(p.per, 9999), auto: p.auto !== false,
+      slip: p.slip === undefined ? (isS ? 3 : 0) : int(p.slip, 20),
+      base: p.base === undefined ? (isS ? 8 : 0) : int(p.base, 9999),
+      delta: [1, 0, -1].includes(p.delta) ? p.delta : (p.delta === undefined && isS ? 1 : 0),
+      pat: p.pat === 'sophie' || (p.pat === undefined && isS) ? 'sophie' : '',
+      size: p.size === 'grande' ? 'grande' : 'petite' };
+  });
+  if (!ps.length) return null;
+  const log = Array.isArray(o.log) ? o.log.filter(e => e && typeof e === 'object').slice(-400).map(e => ({
+    t: Number(e.t) || 0, p: str(e.p, 40), k: KINDS.includes(e.k) ? e.k : '+1', r: int(e.r, 9999) })) : [];
+  return { v: 2, cur: ps.some(p => p.id === o.cur) ? o.cur : ps[0].id, updatedAt: Number(o.updatedAt) || 0, log, projects: ps };
+}
+
+const enc = o => 'CPT1:' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
+const dec = s => { s = String(s || '').trim(); if (!s.startsWith('CPT1:')) return null; try { return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.slice(5)), c => c.charCodeAt(0))))); } catch (e) { return null; } };
+let canStore = false;
+try { localStorage.setItem('__t', '1'); canStore = localStorage.getItem('__t') === '1'; localStorage.removeItem('__t'); } catch (e) {}
+const fromLS = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } })();
+const fromHash = !inClaude && location.hash.length > 1 ? dec('CPT1:' + location.hash.slice(1)) : null;
+let state = [fromLS, fromHash].filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt)[0] || seed();
+
+const hist = [];
+const P = () => state.projects.find(p => p.id === state.cur) || state.projects[0];
+const snap = () => JSON.stringify(Object.assign({}, state, { log: [] }));
+const saveLocal = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  if (!inClaude) { try { history.replaceState(null, '', '#' + enc(Object.assign({}, state, { log: [] })).slice(5)); } catch (e) {} }
+};
+const buzz = n => { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) {} };
+function logRow(p, k) { state.log.push({ t: Date.now(), p: p.id, k, r: p.rows }); if (state.log.length > 400) state.log.splice(0, state.log.length - 400); }
+
+/* Sophie Scarf pattern: increases every 8th row, then decreases every 8th row, 7 plain rows, 7 finishing rows */
+function sophie(p) {
+  const I = SIZES[p.size] || 22, base = p.base > 0 ? p.base : 6, D = Math.max(0, base + I - 7);
+  const A = 8 * I, B = A + 8 * D, C = B + 7, E = C + 7, r = p.rows + 1;
+  const o = { I, D, total: E, r, side: r % 2 === 0 ? 'endroit' : 'envers', per: 0, type: 'plain', phase: '', inc: 0, dec: 0 };
+  if (p.rows >= E) { o.type = 'done'; return o; }
+  if (r <= A) { o.phase = 'aug'; o.inc = Math.floor(p.rows / 8); o.per = base + o.inc; if (r % 8 === 0) o.type = 'aug'; o.next = Math.ceil(r / 8) * 8; }
+  else if (r <= B) { o.phase = 'dim'; o.inc = I; o.dec = Math.floor((p.rows - A) / 8); o.per = base + I - o.dec; if ((r - A) % 8 === 0) o.type = 'dim'; o.next = A + Math.ceil((r - A) / 8) * 8; }
+  else if (r <= C) { o.phase = 'avant'; o.inc = I; o.dec = D; o.per = base + I - D; o.left = C - r + 1; }
+  else { o.phase = 'fin'; o.inc = I; o.dec = D; o.f = r - C; o.per = o.f === 1 ? base + I - D : base + I - D - 1; o.type = o.f === 1 ? 'fdim' : o.f === 7 ? 'bo' : 'plain'; }
+  return o;
+}
+function patNote(o) {
+  const R = 'Rang ' + o.r + ' (' + o.side + ') : ';
+  const normals = n => n > 1 ? n + ' rangs normaux' : n + ' rang normal';
+  if (o.type === 'done') return { t: 'Écharpe terminée : il ne reste qu’à rentrer les fils.', due: false };
+  if (o.type === 'aug') return { t: R + '2 m end, A1, puis à l’endroit jusqu’aux 3 dernières · augmentation ' + (o.inc + 1) + ' / ' + o.I, due: true };
+  if (o.type === 'dim') return { t: R + '3 m end, SjS, puis à l’endroit jusqu’aux 3 dernières · diminution ' + (o.dec + 1) + ' / ' + o.D, due: true };
+  if (o.type === 'fdim') return { t: R + '2 m end, SjS, glisse les 3 dernières fil devant · il te restera 6 m', due: true };
+  if (o.type === 'bo') return { t: R + 'rabats les 3 premières m à l’endroit et les 3 dernières à l’envers. Dernier rang !', due: true };
+  if (o.phase === 'aug') return { t: R + 'normal · augmentation au rang ' + o.next + ' (encore ' + normals(o.next - o.r) + ') · ' + o.inc + ' / ' + o.I + ' augmentations faites', due: false };
+  if (o.phase === 'dim') return { t: R + 'normal · diminution au rang ' + o.next + ' (encore ' + normals(o.next - o.r) + ') · ' + o.dec + ' / ' + o.D + ' diminutions faites', due: false };
+  if (o.phase === 'avant') return { t: R + 'normal · encore ' + normals(o.left) + ' avant les finitions', due: false };
+  return { t: R + '3 m end, glisse les 3 dernières fil devant · rabattre au rang ' + (o.r - o.f + 7), due: false };
+}
+const effPer = p => {
+  if (p.pat === 'sophie') return sophie(p).per;
+  return p.base > 0 ? Math.max(0, p.base + (p.every > 0 ? p.delta * Math.floor(p.rows / p.every) : 0)) : p.per;
+};
+const knitTarget = p => {
+  if (p.pat === 'sophie') { const o = sophie(p); if (o.type === 'bo' || o.type === 'done') return 0; }
+  const n = effPer(p); return n > 0 ? Math.max(n - p.slip, 0) : 0;
+};
+const isDue = p => {
+  if (p.pat === 'sophie') return ['aug', 'dim', 'fdim', 'bo'].includes(sophie(p).type);
+  return p.every > 0 && (p.rows + 1) % p.every === 0 && !(p.goal > 0 && Math.floor(p.rows / p.every) >= p.goal);
+};
+
+function touch() { state.updatedAt = Date.now(); saveLocal(); render(); queue(); }
+function change(fn) { hist.push(snap()); if (hist.length > 40) hist.shift(); fn(P()); touch(); }
+
+let last = { r: null, s: null, id: null };
+function drum(el, n, prev) {
+  const d = String(n).padStart(3, '0');
+  const p = prev == null ? null : String(prev).padStart(d.length, '0');
+  const lead = d.length - String(n).length;
+  el.textContent = '';
+  el.classList.toggle('wide', d.length > 3);
+  [...d].forEach((c, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (i < lead ? ' dim' : '') + (p && p.length === d.length && p.charAt(i) !== c ? ' roll' : '');
+    const s = document.createElement('span'); s.textContent = c; cell.append(s); el.append(cell);
+  });
+  el.setAttribute('aria-label', String(n));
+}
+
+function render() {
+  const p = P();
+  const ch = $('chips'); ch.textContent = '';
+  state.projects.forEach(q => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = q.name; b.setAttribute('aria-pressed', String(q.id === p.id));
+    b.addEventListener('click', () => { if (q.id !== state.cur) { state.cur = q.id; touch(); } });
+    ch.append(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'chip add'; add.textContent = '+'; add.setAttribute('aria-label', 'Nouveau projet');
+  add.addEventListener('click', () => openSheet(true)); ch.append(add);
+
+  const same = last.id === p.id;
+  drum($('rdrum'), p.rows, same ? last.r : null);
+  drum($('sdrum'), p.sts, same ? last.s : null);
+  last = { r: p.rows, s: p.sts, id: p.id };
+
+  $('rlabel').textContent = p.kind === 'tricot' ? 'Rangs tricotés' : 'Rangs crochetés';
+  const cotes = p.kind === 'tricot' && p.rows > 1 ? plural(Math.floor(p.rows / 2), 'côte') : '';
+  const note = $('rnote'); note.className = 'note'; note.textContent = '';
+  if (p.pat === 'sophie') {
+    const o = sophie(p);
+    $('rmeta').textContent = p.rows + ' / ' + o.total + (cotes ? ' · ' + cotes : '');
+    $('pbar').hidden = false; $('pfill').style.width = Math.min(100, p.rows / o.total * 100) + '%';
+    const n = patNote(o); note.textContent = n.t; if (n.due) note.classList.add('due');
+  } else {
+    $('rmeta').textContent = cotes ? '= ' + cotes : '';
+    $('pbar').hidden = true;
+    if (p.every > 0) {
+      const lab = p.label || 'rappel';
+      const done = Math.floor(p.rows / p.every);
+      const count = ' · déjà ' + done + (p.goal > 0 ? ' / ' + p.goal : '');
+      if (p.goal > 0 && done >= p.goal) note.textContent = 'Objectif atteint : ' + done + ' / ' + p.goal + ' (' + lab + ')';
+      else {
+        const nxt = Math.ceil((p.rows + 1) / p.every) * p.every, left = nxt - p.rows - 1;
+        if (left === 0) { note.classList.add('due'); note.textContent = 'Prochain rang (' + nxt + ') : ' + lab + count; }
+        else note.textContent = 'Rang ' + nxt + ' : ' + lab + ' · encore ' + plural(left, 'rang') + ' avant' + count;
+      }
+    }
+  }
+
+  const per = effPer(p), tgt = knitTarget(p);
+  if (per > 0 && (tgt > 0 || p.slip === 0)) {
+    $('sbar').hidden = false;
+    $('sfill').style.width = Math.min(100, p.sts / (tgt || per) * 100) + '%';
+    if (p.slip > 0) $('smeta').textContent = p.sts + ' / ' + tgt + ' à tricoter · ' + per + ' mailles sur l’aiguille';
+    else $('smeta').textContent = p.sts >= per ? p.sts + ' / ' + per + ' · rang complet' : p.sts + ' / ' + per + ' · encore ' + (per - p.sts);
+  } else {
+    $('sbar').hidden = true;
+    $('smeta').textContent = p.auto ? 'Repart à 0 à chaque nouveau rang' : '';
+  }
+  const sn = $('snote'); sn.className = 'snote'; sn.textContent = '';
+  if (p.slip > 0 && tgt > 0) {
+    const what = p.slip > 1 ? 'glisse les ' + p.slip + ' dernières mailles, fil devant' : 'glisse la dernière maille, fil devant';
+    if (p.sts >= tgt) { sn.classList.add('due'); sn.textContent = 'Stop : ' + what; }
+    else sn.textContent = 'Fin de rang : ' + what;
+  }
+  $('undo').disabled = !hist.length;
+  if (hover.classList.contains('open')) renderHist();
+}
+
+$('rplus').addEventListener('click', () => change(p => { p.rows = Math.min(p.rows + 1, 9999); if (p.auto) p.sts = 0; logRow(p, '+1'); buzz(isDue(p) ? [30, 60, 30] : 15); }));
+$('rminus').addEventListener('click', () => { if (P().rows > 0) change(p => { p.rows -= 1; logRow(p, '-1'); }); });
+$('splus').addEventListener('click', () => change(p => { p.sts = Math.min(p.sts + 1, 9999); const t = knitTarget(p); buzz(p.slip > 0 && t > 0 && p.sts === t ? [40, 60, 40] : 10); }));
+$('sminus').addEventListener('click', () => { if (P().sts > 0) change(p => { p.sts -= 1; }); });
+$('szero').addEventListener('click', () => { if (P().sts > 0) change(p => { p.sts = 0; }); });
+$('undo').addEventListener('click', () => {
+  const s = hist.pop(); if (!s) return;
+  const r = clean(JSON.parse(s)); if (!r) return;
+  const before = P(), rowsBefore = before.rows;
+  r.log = state.log; state = r;
+  const now = P(); if (now.id === before.id && now.rows !== rowsBefore) logRow(now, 'undo');
+  touch();
+});
+
+const over = $('over'), hover = $('hover'), bover = $('bover');
+const sheets = [over, hover, bover];
+function closeAll() { sheets.forEach(s => s.classList.remove('open')); }
+document.addEventListener('keydown', e => {
+  if (sheets.some(s => s.classList.contains('open'))) { if (e.key === 'Escape') closeAll(); return; }
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  const k = { ArrowUp: 'rplus', ArrowDown: 'rminus', ArrowRight: 'splus', ArrowLeft: 'sminus' }[e.key];
+  if (k) { e.preventDefault(); $(k).click(); }
+});
+sheets.forEach(s => s.addEventListener('click', e => { if (e.target === s) s.classList.remove('open'); }));
+
+let editing = null, kind = 'tricot', delta = 0, pat = '', delArm = false;
+function setKind(k) { kind = k; [...$('fkind').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); }
+function setDelta(d) { delta = d; [...$('fdelta').children].forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === d))); }
+function patHint() {
+  if (!pat) { $('fpathint').textContent = 'Rappels libres, réglés ci-dessous.'; return; }
+  const o = sophie({ rows: 0, size: pat, base: int($('fbase').value, 9999) });
+  $('fpathint').textContent = 'Le compteur suit le patron : ' + o.I + ' augmentations, ' + o.D + ' diminutions, puis les finitions · ' + o.total + ' rangs en tout.';
+}
+function setPat(v) { pat = v; [...$('fpat').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === v))); $('gen').hidden = !!v; patHint(); }
+$('fkind').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setKind(b.dataset.k); });
+$('fdelta').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDelta(Number(b.dataset.d)); });
+$('fpat').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPat(b.dataset.p); });
+$('fbase').addEventListener('input', patHint);
+function openSheet(isNew) {
+  const p = isNew ? { name: '', kind: 'tricot', rows: 0, sts: 0, every: 0, label: '', goal: 0, per: 0, auto: true, slip: 0, base: 0, delta: 0, pat: '', size: 'petite' } : P();
+  editing = isNew ? null : p.id;
+  $('sh').textContent = isNew ? 'Nouveau projet' : 'Réglages du projet';
+  $('fname').value = p.name; $('frows').value = p.rows; $('fsts').value = p.sts; $('fevery').value = p.every;
+  $('fgoal').value = p.goal; $('flabel').value = p.label; $('fper').value = p.per; $('fauto').checked = p.auto;
+  $('fslip').value = p.slip; $('fbase').value = p.base;
+  setKind(p.kind); setDelta(p.delta); setPat(p.pat === 'sophie' ? p.size : '');
+  $('fdel').hidden = isNew || state.projects.length < 2; delArm = false; $('fdel').textContent = 'Supprimer ce projet';
+  over.classList.add('open');
+  setTimeout(() => $('fname').focus(), 50);
+}
+function closeSheet() { over.classList.remove('open'); $('setb').focus(); }
+$('setb').addEventListener('click', () => openSheet(false));
+$('fcancel').addEventListener('click', closeSheet);
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = { name: $('fname').value.trim().slice(0, 40) || 'Projet', kind, rows: int($('frows').value, 9999), sts: int($('fsts').value, 9999),
+    every: int($('fevery').value, 999), label: $('flabel').value.trim().slice(0, 30), goal: int($('fgoal').value, 999),
+    per: int($('fper').value, 9999), auto: $('fauto').checked, slip: int($('fslip').value, 20), base: int($('fbase').value, 9999), delta,
+    pat: pat ? 'sophie' : '', size: pat === 'grande' ? 'grande' : 'petite' };
+  if (editing) change(p => { const old = p.rows; Object.assign(p, v); if (p.rows !== old) logRow(p, 'set'); });
+  else if (state.projects.length < 30) { hist.push(snap()); const p = Object.assign({ id: rid() }, v); state.projects.push(p); state.cur = p.id; touch(); }
+  closeSheet();
+});
+$('fdel').addEventListener('click', () => {
+  if (!delArm) { delArm = true; $('fdel').textContent = 'Appuie encore pour supprimer'; return; }
+  hist.push(snap());
+  state.projects = state.projects.filter(p => p.id !== editing);
+  state.log = state.log.filter(x => x.p !== editing);
+  state.cur = state.projects[0].id; touch(); closeSheet();
+});
+
+const LABELS = { '+1': '+1 rang', '-1': '−1 rang', set: 'Réglé à la main', undo: 'Annulation' };
+let clearArm = false;
+function renderHist() {
+  const p = P();
+  $('hh').textContent = 'Historique · ' + p.name;
+  const es = state.log.filter(e => e.p === p.id).slice().reverse();
+  const list = $('hlist'); list.textContent = '';
+  const dayKey = t => new Date(t).toDateString();
+  if (!es.length) {
+    $('hsum').textContent = '';
+    const em = document.createElement('p'); em.className = 'empty';
+    em.textContent = 'Rien pour l’instant : chaque +1 et −1 sur les rangs apparaîtra ici, avec le jour et l’heure.';
+    list.append(em); return;
+  }
+  const today = dayKey(Date.now()); let plus = 0, minus = 0;
+  es.forEach(e => { if (dayKey(e.t) === today) { if (e.k === '+1') plus++; if (e.k === '-1') minus++; } });
+  $('hsum').textContent = 'Aujourd’hui : ' + plural(plus, 'rang') + ' ajouté' + (plus > 1 ? 's' : '') + (minus ? ' · ' + minus + ' retiré' + (minus > 1 ? 's' : '') : '');
+  let cur = '';
+  es.slice(0, 200).forEach(e => {
+    const k = dayKey(e.t);
+    if (k !== cur) {
+      cur = k;
+      const h = document.createElement('div'); h.className = 'hday';
+      h.textContent = new Date(e.t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      list.append(h);
+    }
+    const row = document.createElement('div'); row.className = 'hrow';
+    const a = document.createElement('span'); a.className = 'htime'; a.textContent = new Date(e.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const b = document.createElement('span'); b.className = 'hk' + (e.k === '-1' ? ' neg' : e.k === '+1' ? '' : ' mut'); b.textContent = LABELS[e.k] || e.k;
+    const c = document.createElement('span'); c.className = 'hr'; c.textContent = '→ rang ' + e.r;
+    row.append(a, b, c); list.append(row);
+  });
+}
+$('histb').addEventListener('click', () => { clearArm = false; $('hclear').textContent = 'Effacer l’historique de ce projet'; renderHist(); hover.classList.add('open'); });
+$('hclose').addEventListener('click', () => { hover.classList.remove('open'); $('histb').focus(); });
+$('hclear').addEventListener('click', () => {
+  if (!clearArm) { clearArm = true; $('hclear').textContent = 'Appuie encore pour effacer'; return; }
+  const id = P().id; state.log = state.log.filter(e => e.p !== id); clearArm = false;
+  $('hclear').textContent = 'Effacer l’historique de ce projet'; touch();
+});
+
+$('backup').addEventListener('click', () => { $('bcode').value = enc(state); $('bin').value = ''; $('bmsg').textContent = ''; bover.classList.add('open'); });
+$('bclose').addEventListener('click', () => { bover.classList.remove('open'); $('backup').focus(); });
+$('bcopy').addEventListener('click', async () => {
+  const t = $('bcode'), b = $('bcopy');
+  try { await navigator.clipboard.writeText(t.value); b.textContent = 'Copié'; }
+  catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); b.textContent = 'Copié'; } catch (e2) { b.textContent = 'Sélectionné : copie-le'; } }
+  setTimeout(() => { b.textContent = 'Copier le code'; }, 1800);
+});
+$('brest').addEventListener('click', () => {
+  const r = dec($('bin').value);
+  if (!r) { $('bmsg').textContent = 'Code non reconnu : il doit commencer par CPT1:'; return; }
+  hist.push(snap()); state = r; touch(); bover.classList.remove('open');
+});
+
+let lock = null, wantLock = false;
+const wake = $('wake');
+if ('wakeLock' in navigator) wake.hidden = false;
+async function getLock() {
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+  catch (e) { wantLock = false; wake.disabled = true; wake.textContent = 'Écran allumé : indisponible'; }
+  wake.setAttribute('aria-pressed', String(wantLock));
+}
+wake.addEventListener('click', () => {
+  wantLock = !wantLock;
+  if (wantLock) getLock();
+  else { if (lock) lock.release(); lock = null; wake.setAttribute('aria-pressed', 'false'); }
+});
+document.addEventListener('visibilitychange', () => { if (wantLock && !document.hidden && !lock) getLock(); });
+
+let ref = null, writing = false, dirty = false, timer = 0, fails = 0;
+const sync = t => { $('sync').textContent = t; };
+const localMsg = () => canStore ? 'Sauvegardé dans ce navigateur' : 'Pas de sauvegarde automatique ici';
+function queue() { if (!ref) return; dirty = true; sync('Synchronisation…'); clearTimeout(timer); timer = setTimeout(flush, 1200); }
+async function flush() {
+  if (!ref || writing || !dirty) return;
+  writing = true; dirty = false; let retry = false;
+  try { await ref.set(JSON.parse(JSON.stringify(state))); fails = 0; }
+  catch (e) { if (e && e.code === 'unavailable' && fails < 1) { fails++; dirty = true; retry = true; } else if (e && e.code === 'unavailable') { dirty = true; } else { ref = null; } }
+  writing = false;
+  if (!ref) { sync(localMsg()); return; }
+  if (retry) { clearTimeout(timer); timer = setTimeout(flush, 2500 + Math.random() * 2000); return; }
+  if (dirty && fails) { sync('Hors ligne · enregistré sur cet appareil'); fails = 0; return; }
+  if (dirty) flush(); else sync('Synchronisé sur tes appareils');
+}
+
+sync(localMsg());
+if (!canStore && !inClaude) $('warn').hidden = false;
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+render();
+
+(async () => {
+  if (!inClaude) return;
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) throw 0;
+    const uid = await user.id();
+    if (!uid) throw 0;
+    const r = db.doc('data/users/' + uid + '/compteur');
+    sync('Synchronisation…');
+    const got = await Promise.race([r.get(), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 10000))]);
+    ref = r;
+    if (got.exists) {
+      const remote = clean(got.data());
+      if (remote && remote.updatedAt > state.updatedAt) { state = remote; hist.length = 0; saveLocal(); render(); }
+      else if (!remote || remote.updatedAt < state.updatedAt) dirty = true;
+    } else if (state.updatedAt > 0) dirty = true;
+    if (dirty) flush(); else sync('Synchronisé sur tes appareils');
+    r.onSnapshot(s => {
+      if (s.metadata.hasPendingWrites || !s.exists || dirty || writing) return;
+      const remote = clean(s.data());
+      if (remote && remote.updatedAt > state.updatedAt) { state = remote; hist.length = 0; saveLocal(); render(); }
+    }, () => {});
+  } catch (e) { sync(localMsg()); if (!canStore) $('warn').hidden = false; }
+})();
+}
+</script>
+</body>
+</html>
